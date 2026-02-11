@@ -1,0 +1,11 @@
+{
+  "name": "zambia-lens-3d-scripts",
+  "version": "1.0.0",
+  "description": "Data processing scripts for ZambiaLens 3D",
+  "main": "01-download-data.js",
+  "type": "module",
+  "dependencies": {
+    "axios": "^0.21.4",
+    "unzipper": "^0.10.14"
+  }
+}

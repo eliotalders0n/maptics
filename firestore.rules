@@ -1,0 +1,93 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users collection — server-side writes via createUser function
+    match /Users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // User vault (owned items) — read own, server-side writes
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+
+      match /vault/{docId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
+    // Email audit logs — read-only for authenticated users
+    match /email_logs/{logId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // SMS audit logs
+    match /sms_logs/{logId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Payment transactions — users can read their own
+    match /pendingTransactions/{txId} {
+      allow read: if request.auth != null
+                  && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Payouts (flat collection) — server-side only
+    match /payouts/{payoutId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Mobile money transactions
+    match /momo_transactions/{txId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Audit logs
+    match /audit_logs/{logId} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Analytics events — server-side only
+    match /analytics_events/{eventId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Pending emails — server-side only (queued by notifications service)
+    match /pending_emails/{emailId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // In-app notifications — users can read their own, server writes
+    match /user_notifications/{notifId} {
+      allow read: if request.auth != null
+                  && resource.data.user_uid == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.user_uid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow write: if false;
+    }
+
+    // Admin notifications — server-side only
+    match /admin_notifications/{notifId} {
+      allow read: if false;
+      allow write: if false;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
