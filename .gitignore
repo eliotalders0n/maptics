@@ -70,3 +70,41 @@ node_modules/
 
 # Geospatial data directory (large files)
 data/
+
+# Build outputs
+dist/
+build/
+*.local
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# IDE - JetBrains
+.idea/
+*.iml
+*.iws
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Large generated geospatial assets
+public/zambia_heightmap.png
+public/roads.geojson
+public/*.tif
+public/*.tiff
+
+# Backup files
+*.bak
+*.tmp
+*~
