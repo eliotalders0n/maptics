@@ -1,5 +1,7 @@
 # ZambiaLens 3D — Setup Guide
 
+> **Important:** Large geospatial data files (heightmaps, processed GeoJSON) are not included in the repository. You **must** run the data processing pipeline (Steps 1-5 below) to generate these files before running the app.
+
 ## Prerequisites
 
 Install required system dependencies:
