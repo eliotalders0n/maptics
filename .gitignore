@@ -68,43 +68,19 @@ node_modules/
 # dataconnect generated files
 .dataconnect
 
-# Geospatial data directory (large files)
-data/
+# Large geospatial data files (>10MB)
+data/heightmap/*.png
+data/heightmap/*.tif
+data/processed/*.geojson
+data/processed/**/*.geojson
+data/raw/dem/*.tif
+data/raw/dem/**/*.tif
+data/raw/zambia-boundaries/
+data/raw/zambia-roads/
+data/raw/ne-lakes/
+data/raw/ne-rivers/
 
-# Build outputs
-dist/
-build/
-*.local
-
-# IDE - VSCode
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-*.code-workspace
-
-# IDE - JetBrains
-.idea/
-*.iml
-*.iws
-
-# OS files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-
-# Large generated geospatial assets
-public/zambia_heightmap.png
-public/roads.geojson
+# Large public assets
+public/*.png
 public/*.tif
-public/*.tiff
-
-# Backup files
-*.bak
-*.tmp
-*~
+public/**/*.geojson

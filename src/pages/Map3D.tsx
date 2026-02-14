@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -15,10 +16,9 @@ import EconomicZonesLayer from '@/3d/EconomicZonesLayer';
 import PoliticalLayer from '@/3d/PoliticalLayer';
 import ElectoralLayer from '@/3d/ElectoralLayer';
 import AnimatedLayerGroup from '@/3d/AnimatedLayerGroup';
-import { Box, useDisclosure } from '@chakra-ui/react';
-import LayerControl, { LayerState } from '@/components/LayerControl';
+import { Box, useDisclosure, Button } from '@chakra-ui/react';
+import MergedControlPanel, { LayerState } from '@/components/MergedControlPanel';
 import LayerLimitWarning from '@/components/LayerLimitWarning';
-import StatsPanel from '@/components/StatsPanel';
 import { MapContext } from '@/3d/MapContext';
 
 /**
@@ -29,6 +29,7 @@ import { MapContext } from '@/3d/MapContext';
  */
 
 function Map3D() {
+  const navigate = useNavigate();
   const [layers, setLayers] = useState<LayerState>({
     terrain: true,
     provincialBorders: true,
@@ -48,7 +49,6 @@ function Map3D() {
 
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [pendingLayer, setPendingLayer] = useState<keyof LayerState | null>(null);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const { isOpen, onOpen, onClose } = useDisclosure();
 
   // Handle ESC key to close province detail
@@ -148,18 +148,43 @@ function Map3D() {
       bg="#0f1012"
       overflow="hidden"
     >
-      {/* Left Sidebar - Layer Controls */}
-      <LayerControl
+      {/* Back to Dashboard Button - Top Left */}
+      <Button
+        position="absolute"
+        top={4}
+        left={4}
+        zIndex={50}
+        bg="rgba(255, 255, 255, 0.95)"
+        color="#2C3B4D"
+        fontSize="sm"
+        fontWeight="600"
+        px={4}
+        py={2}
+        borderRadius="lg"
+        boxShadow="0 2px 8px rgba(0, 0, 0, 0.12)"
+        _hover={{
+          bg: "rgba(255, 255, 255, 1)",
+          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
+        }}
+        css={{
+          transition: 'all 0.2s ease',
+          '&:hover': {
+            transform: 'translateY(-1px)',
+          },
+        }}
+        onClick={() => navigate("/")}
+      >
+        ← Dashboard
+      </Button>
+
+      {/* Right Sidebar - Merged Control Panel (20%) */}
+      <MergedControlPanel
         layers={layers}
         onLayerToggle={handleLayerToggle}
-        isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        selectedProvince={selectedProvince}
       />
 
-      {/* Right Sidebar - Stats Panel */}
-      <StatsPanel selectedProvince={selectedProvince} selectedCity={null} />
-
-      {/* Center - 3D Map Canvas */}
+      {/* Left - 3D Map Canvas (80%) */}
       <Canvas
         camera={{
           position: [0, 10, 15],
@@ -173,10 +198,10 @@ function Map3D() {
           toneMapping: THREE.NoToneMapping,
         }}
         style={{
-          marginLeft: isSidebarCollapsed ? '48px' : '280px',
-          marginRight: '420px',
+          marginLeft: 0,
+          marginRight: '20%',
           background: '#f8f9fb',
-          transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
         {/* Set scene background color */}
