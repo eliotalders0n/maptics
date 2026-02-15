@@ -4,16 +4,9 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import ZambiaMap, { useZambiaProjection } from '@/3d/ZambiaMap';
-import RoadsLayer from '@/3d/RoadsLayer';
-import WaterLayer from '@/3d/WaterLayer';
-import CitiesLayer from '@/3d/CitiesLayer';
-import MinesLayer from '@/3d/MinesLayer';
-import AgricultureLayer from '@/3d/AgricultureLayer';
-import ProtectedAreasLayer from '@/3d/ProtectedAreasLayer';
-import EnergyLayer from '@/3d/EnergyLayer';
-import TransportationLayer from '@/3d/TransportationLayer';
-import EconomicZonesLayer from '@/3d/EconomicZonesLayer';
-import PoliticalLayer from '@/3d/PoliticalLayer';
+// Water, roads, and most data layers are now integrated directly into terrain shader
+// Cities still use 3D building models for visual effect
+import BuildingsLayer from '@/3d/BuildingsLayer';
 import ElectoralLayer from '@/3d/ElectoralLayer';
 import AnimatedLayerGroup from '@/3d/AnimatedLayerGroup';
 import { Box, useDisclosure, Button } from '@chakra-ui/react';
@@ -33,10 +26,10 @@ function Map3D() {
   const [layers, setLayers] = useState<LayerState>({
     terrain: true,
     provincialBorders: true,
-    roads: false, // Start with only 2 heavy layers
-    rivers: true,
-    lakes: true,
-    cities: true,
+    roads: false,
+    rivers: false,
+    lakes: false,
+    cities: false,
     mines: false,
     agriculture: false,
     protectedAreas: false,
@@ -44,7 +37,7 @@ function Map3D() {
     transportation: false,
     economicZones: false,
     political: false,
-    electoral: false,
+    electoral: true,
   });
 
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
@@ -135,7 +128,7 @@ function Map3D() {
       transportation: 'Railways & Borders',
       economicZones: 'Industrial Zones',
       political: 'Government & Admin',
-      electoral: 'Voter Bias & Apathy',
+      electoral: 'Electoral Regions',
     };
     return names[layer];
   };
@@ -177,7 +170,7 @@ function Map3D() {
         ← Dashboard
       </Button>
 
-      {/* Right Sidebar - Merged Control Panel (20%) */}
+      {/* Right Sidebar - Merged Panel with Stats (Primary) and Layers (Secondary) Tabs */}
       <MergedControlPanel
         layers={layers}
         onLayerToggle={handleLayerToggle}
@@ -225,56 +218,29 @@ function Map3D() {
           <directionalLight position={[-5, 5, -5]} intensity={0.3} color="#ffffff" />
 
           {/* Main 3D map component with layer visibility control */}
+          {/* Most layers are now painted directly onto terrain for better performance */}
           <ZambiaMap
             showTerrain={layers.terrain}
             showProvincialBorders={layers.provincialBorders}
+            showWater={layers.rivers || layers.lakes}
+            showRoads={layers.roads}
+            showAgriculture={layers.agriculture}
+            showMines={layers.mines}
+            showEnergy={layers.energy}
+            showParks={layers.protectedAreas}
+            showTransport={layers.transportation}
+            showZones={layers.economicZones}
+            showAdmin={layers.political}
             onProvinceSelect={setSelectedProvince}
           />
 
           {/* Additional data layers with entrance animations */}
-          <AnimatedLayerGroup visible={layers.roads} delay={0.1}>
-            <RoadsLayer visible={layers.roads} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.rivers || layers.lakes} delay={0.2}>
-            <WaterLayer
-              visible={layers.rivers || layers.lakes}
-              showRivers={layers.rivers}
-              showLakes={layers.lakes}
-            />
-          </AnimatedLayerGroup>
-
+          {/* Buildings layer - 3D models at city locations (kept as 3D for visual effect) */}
           <AnimatedLayerGroup visible={layers.cities} delay={0.3}>
-            <CitiesLayer visible={layers.cities} />
+            <BuildingsLayer visible={layers.cities} />
           </AnimatedLayerGroup>
 
-          <AnimatedLayerGroup visible={layers.mines} delay={0.15}>
-            <MinesLayer visible={layers.mines} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.agriculture} delay={0.2}>
-            <AgricultureLayer visible={layers.agriculture} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.protectedAreas} delay={0.25}>
-            <ProtectedAreasLayer visible={layers.protectedAreas} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.energy} delay={0.3}>
-            <EnergyLayer visible={layers.energy} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.transportation} delay={0.35}>
-            <TransportationLayer visible={layers.transportation} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.economicZones} delay={0.4}>
-            <EconomicZonesLayer visible={layers.economicZones} />
-          </AnimatedLayerGroup>
-
-          <AnimatedLayerGroup visible={layers.political} delay={0.45}>
-            <PoliticalLayer visible={layers.political} />
-          </AnimatedLayerGroup>
+          {/* Mines, agriculture, parks, energy, transport, zones, and political are now rendered directly on terrain */}
 
           <AnimatedLayerGroup visible={layers.electoral} delay={0.5}>
             <ElectoralLayer visible={layers.electoral} />
@@ -339,7 +305,7 @@ function Map3D() {
         </Box>
         <Box display="flex" alignItems="center" gap={2}>
           <Box as="span" fontSize="md">👆</Box>
-          <span>Click provinces</span>
+          <span>Region color: party + apathy</span>
         </Box>
       </Box>
 

@@ -1,14 +1,14 @@
 import { Box, VStack, HStack, Checkbox, Text, Divider, Badge, Tabs, TabList, TabPanels, Tab, TabPanel } from '@chakra-ui/react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { zambiaStats, provinceStatsMap } from '@/3d/aggregateData';
+import { zambiaStats, provinceStatsMap, electoralStatsMap } from '@/3d/aggregateData';
 import { formatNumber } from '@/3d/provinceData';
 
 /**
  * ZambiaLens 3D — Merged Control Panel (Right Sidebar - 20%)
  *
- * Combines layer controls and statistics in a single sidebar.
- * Features tabbed interface for switching between Layers and Stats views.
+ * Combines statistics (primary) and layer controls (secondary) in a single sidebar.
+ * Features tabbed interface with Stats as default and Layers as secondary view.
  */
 
 export interface LayerState {
@@ -40,6 +40,7 @@ const MotionVStack = motion(VStack);
 function MergedControlPanel({ layers, onLayerToggle, selectedProvince }: MergedControlPanelProps) {
   const [tabIndex, setTabIndex] = useState(0);
   const provinceStats = selectedProvince ? provinceStatsMap[selectedProvince] : null;
+  const electoralStats = selectedProvince ? electoralStatsMap[selectedProvince] : null;
   const isNational = !selectedProvince;
 
   // Calculate performance indicator
@@ -112,15 +113,138 @@ function MergedControlPanel({ layers, onLayerToggle, selectedProvince }: MergedC
       <Tabs index={tabIndex} onChange={setTabIndex} display="flex" flexDirection="column" flex={1} overflow="hidden">
         <TabList px={4} borderBottom="1px solid rgba(44, 59, 77, 0.15)">
           <Tab fontSize="xs" fontWeight="600" pb={2} _selected={{ color: '#FFB162', borderColor: '#FFB162' }}>
-            Layers
+            Stats
           </Tab>
           <Tab fontSize="xs" fontWeight="600" pb={2} _selected={{ color: '#FFB162', borderColor: '#FFB162' }}>
-            Stats
+            Layers
           </Tab>
         </TabList>
 
         <TabPanels flex={1} overflowY="auto" p={0}>
-          {/* Layers Tab */}
+          {/* Stats Tab - Primary */}
+          <TabPanel p={4} overflowY="auto">
+            <MotionBox
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
+            >
+              <VStack align="stretch" spacing={0}>
+                {/* Header */}
+                <Text fontSize="9px" fontWeight="600" color="rgba(44, 59, 77, 0.5)" letterSpacing="wider" textTransform="uppercase" mb={2}>
+                  {isNational ? 'National Overview' : 'Province'}
+                </Text>
+                <Text fontSize="xl" fontWeight="800" color="#2C3B4D" letterSpacing="tight" lineHeight="1" mb={4}>
+                  {isNational ? 'Zambia' : provinceStats?.name}
+                </Text>
+
+                {/* Key Metrics */}
+                {isNational ? (
+                  <MotionVStack
+                    align="stretch"
+                    spacing={0}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Electoral Domain
+                    </Text>
+                    <StatRow label="Registered Voters" value={formatNumber(zambiaStats.totalPopulation * 0.65)} />
+                    <StatRow label="Voter Turnout" value="68.2%" accent />
+                    <StatRow label="Provinces" value={zambiaStats.provinces.toString()} />
+
+                    <Divider my={6} opacity={0.1} />
+
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Economic Domain
+                    </Text>
+                    <StatRow label="GDP" value={`$${formatNumber(zambiaStats.totalGDP)}M`} accent />
+                    <StatRow label="GDP Growth" value={`${zambiaStats.gdpGrowth}%`} />
+                    <StatRow label="Mining" value={`${zambiaStats.miningContribution}%`} accent />
+                    <StatRow label="Agriculture" value={`${zambiaStats.agricultureContribution}%`} />
+                    <StatRow label="Urbanization" value={`${zambiaStats.urbanizationRate}%`} />
+
+                    <Divider my={6} opacity={0.1} />
+
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Political Domain
+                    </Text>
+                    <StatRow label="Gov Regions" value={zambiaStats.provinces.toString()} />
+                    <StatRow label="Population" value={formatNumber(zambiaStats.totalPopulation)} accent />
+                    <StatRow label="Literacy" value={`${zambiaStats.literacyRate}%`} />
+                    <StatRow label="Cities" value={zambiaStats.cities.toString()} />
+                  </MotionVStack>
+                ) : provinceStats ? (
+                  <MotionVStack
+                    align="stretch"
+                    spacing={0}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Electoral Domain
+                    </Text>
+                    {electoralStats && (
+                      <>
+                        <StatRow label="Dominant Party" value={electoralStats.dominantParty} accent />
+                        <StatRow label="Vote Share" value={`${electoralStats.voteShare}%`} />
+                        <StatRow label="Voter Apathy" value={electoralStats.apathy} />
+                      </>
+                    )}
+                    <StatRow label="Population" value={formatNumber(provinceStats.population)} />
+                    <StatRow label="Literacy" value={`${provinceStats.literacy}%`} accent />
+
+                    <Divider my={6} opacity={0.1} />
+
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Economic Domain
+                    </Text>
+                    <StatRow label="GDP" value={`$${formatNumber(provinceStats.gdp)}M`} accent />
+                    <StatRow label="GDP Growth" value={`${provinceStats.gdpGrowth}%`} />
+                    <StatRow label="Unemployment" value={`${provinceStats.unemployment}%`} />
+                    <StatRow label="Area" value={`${formatNumber(provinceStats.area)} km²`} />
+
+                    {/* Economic Sectors */}
+                    <Box mt={4} pt={4} borderTop="1px solid rgba(44, 59, 77, 0.06)">
+                      <Text fontSize="2xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" mb={3} letterSpacing="wider" textTransform="uppercase">
+                        Economic Sectors
+                      </Text>
+                      <VStack align="stretch" spacing={2}>
+                        {provinceStats.mainSectors.map((sector) => (
+                          <HStack key={sector.name} justify="space-between" align="baseline">
+                            <Text fontSize="2xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" letterSpacing="wider" textTransform="uppercase">
+                              {sector.name}
+                            </Text>
+                            <Text fontSize="lg" fontWeight="900" color="#2C3B4D" letterSpacing="tighter" lineHeight="1">
+                              {sector.percentage}%
+                            </Text>
+                          </HStack>
+                        ))}
+                      </VStack>
+                    </Box>
+
+                    <Divider my={6} opacity={0.1} />
+
+                    <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+                      Political Domain
+                    </Text>
+                    <StatRow label="Urbanization" value={`${provinceStats.urbanization}%`} />
+                  </MotionVStack>
+                ) : (
+                  <Box py={8} textAlign="center">
+                    <Text fontSize="xs" color="rgba(44, 59, 77, 0.5)" fontWeight="500">
+                      Select a province
+                    </Text>
+                  </Box>
+                )}
+              </VStack>
+            </MotionBox>
+          </TabPanel>
+
+          {/* Layers Tab - Secondary */}
           <TabPanel p={4} overflowY="auto">
             <MotionBox
               initial={{ opacity: 0 }}
@@ -470,69 +594,6 @@ function MergedControlPanel({ layers, onLayerToggle, selectedProvince }: MergedC
                 >
                   <Text fontSize="xs" fontWeight="600" color="#2C3B4D">Electoral</Text>
                 </Checkbox>
-              </VStack>
-            </MotionBox>
-          </TabPanel>
-
-          {/* Stats Tab */}
-          <TabPanel p={4} overflowY="auto">
-            <MotionBox
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.2 }}
-            >
-              <VStack align="stretch" spacing={0}>
-                {/* Header */}
-                <Text fontSize="9px" fontWeight="600" color="rgba(44, 59, 77, 0.5)" letterSpacing="wider" textTransform="uppercase" mb={2}>
-                  {isNational ? 'National Overview' : 'Province'}
-                </Text>
-                <Text fontSize="xl" fontWeight="800" color="#2C3B4D" letterSpacing="tight" lineHeight="1" mb={4}>
-                  {isNational ? 'Zambia' : provinceStats?.name}
-                </Text>
-
-                {/* Key Metrics */}
-                {isNational ? (
-                  <MotionVStack
-                    align="stretch"
-                    spacing={0}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <StatRow label="Population" value={formatNumber(zambiaStats.totalPopulation)} />
-                    <StatRow label="Area" value={`${formatNumber(zambiaStats.totalArea)} km²`} />
-                    <StatRow label="GDP" value={`$${formatNumber(zambiaStats.totalGDP)}M`} accent />
-                    <StatRow label="GDP Growth" value={`${zambiaStats.gdpGrowth}%`} />
-                    <StatRow label="Provinces" value={zambiaStats.provinces.toString()} />
-                    <StatRow label="Cities" value={zambiaStats.cities.toString()} />
-                    <StatRow label="Urbanization" value={`${zambiaStats.urbanizationRate}%`} />
-                    <StatRow label="Literacy" value={`${zambiaStats.literacyRate}%`} accent />
-                  </MotionVStack>
-                ) : provinceStats ? (
-                  <MotionVStack
-                    align="stretch"
-                    spacing={0}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <StatRow label="Population" value={formatNumber(provinceStats.population)} />
-                    <StatRow label="Area" value={`${formatNumber(provinceStats.area)} km²`} />
-                    <StatRow label="GDP" value={`$${formatNumber(provinceStats.gdp)}M`} accent />
-                    <StatRow label="GDP Growth" value={`${provinceStats.gdpGrowth}%`} />
-                    <StatRow label="Unemployment" value={`${provinceStats.unemployment}%`} />
-                    <StatRow label="Literacy" value={`${provinceStats.literacy}%`} accent />
-                    <StatRow label="Urbanization" value={`${provinceStats.urbanization}%`} />
-                  </MotionVStack>
-                ) : (
-                  <Box py={8} textAlign="center">
-                    <Text fontSize="xs" color="rgba(44, 59, 77, 0.5)" fontWeight="500">
-                      Select a province
-                    </Text>
-                  </Box>
-                )}
               </VStack>
             </MotionBox>
           </TabPanel>

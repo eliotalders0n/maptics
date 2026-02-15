@@ -1,210 +1,249 @@
 import { useState, useEffect, useMemo, useContext } from 'react';
-import { Html } from '@react-three/drei';
+import * as THREE from 'three';
 import { MapContext } from './MapContext';
 
 /**
- * ZambiaLens 3D — Electoral Data Layer
+ * ZambiaLens 3D — Electoral Region Layer
  *
- * Visualizes voter bias (party affiliation) and apathy (turnout rates).
- * - Color: Party dominance (UPND orange, PF blue)
- * - Opacity: Voter turnout (high turnout = opaque, low = transparent = apathy)
- * - Pattern: Stronghold vs swing constituencies
+ * Province-sized overlays derived from constituency electoral points:
+ * - Fill color: dominant party in the province
+ * - Fill opacity: turnout (lower opacity = higher apathy)
  */
 
-interface GeoJSONFeature {
+interface ElectoralFeature {
   type: string;
   properties: {
-    name: string;
-    constituency: string;
     province: string;
     registered_voters: number;
     voter_turnout: number;
     dominant_party: string;
     vote_share: number;
-    margin_of_victory: number;
-    pattern: 'stronghold' | 'leaning' | 'swing';
-    apathy_level: 'low' | 'moderate' | 'high';
   };
-  geometry: { type: string; coordinates: number[] };
+  geometry: {
+    type: 'Point';
+    coordinates: [number, number];
+  };
 }
 
-interface GeoJSON {
+interface ElectoralGeoJSON {
   type: string;
-  features: GeoJSONFeature[];
+  features: ElectoralFeature[];
+}
+
+interface ProvinceBoundaryFeature {
+  type: string;
+  geometry: {
+    type: 'Polygon' | 'MultiPolygon';
+    coordinates: number[][][] | number[][][][];
+  };
+  properties: Record<string, any>;
+}
+
+interface ProvinceBoundaryGeoJSON {
+  type: string;
+  features: ProvinceBoundaryFeature[];
+}
+
+interface ProvinceElectoralSummary {
+  dominantParty: string;
+  turnout: number;
 }
 
 const PARTY_COLORS: Record<string, string> = {
-  UPND: '#ff8c42',    // Orange - United Party for National Development
-  PF: '#1e3a8a',      // Blue - Patriotic Front
-  Independent: '#6b7280', // Gray
+  UPND: '#a89080',
+  PF: '#8b9aaa',
+  Independent: '#8a8a8a',
 };
 
+const APATHY_BORDER_COLORS = {
+  low: '#666666',
+  moderate: '#707070',
+  high: '#787878',
+} as const;
+
+function getApathyBand(turnout: number): keyof typeof APATHY_BORDER_COLORS {
+  if (turnout >= 70) return 'low';
+  if (turnout >= 60) return 'moderate';
+  return 'high';
+}
+
+function turnoutToOpacity(turnout: number): number {
+  const normalizedTurnout = THREE.MathUtils.clamp(turnout / 100, 0, 1);
+  return 0.05 + normalizedTurnout * 0.12;
+}
+
 function ElectoralLayer({ visible = true }: { visible?: boolean }) {
-  const [geoJson, setGeoJson] = useState<GeoJSON | null>(null);
+  const [electoralGeoJson, setElectoralGeoJson] = useState<ElectoralGeoJSON | null>(null);
+  const [provinceGeoJson, setProvinceGeoJson] = useState<ProvinceBoundaryGeoJSON | null>(null);
   const { projection } = useContext(MapContext);
 
   useEffect(() => {
     fetch('/electoral.geojson')
       .then((response) => response.json())
       .then((data) => {
-        console.log('🗳️  Electoral data loaded:', data.features?.length, 'constituencies');
-        setGeoJson(data);
+        console.log('🗳️ Electoral points loaded:', data.features?.length, 'constituencies');
+        setElectoralGeoJson(data);
       })
       .catch((error) => console.error('Electoral data error:', error));
+
+    fetch('/provincial_boundaries.geojson')
+      .then((response) => response.json())
+      .then((data) => {
+        console.log('🗺️ Province boundaries loaded:', data.features?.length, 'regions');
+        setProvinceGeoJson(data);
+      })
+      .catch((error) => console.error('Province boundary error:', error));
   }, []);
 
-  const markers = useMemo(() => {
-    if (!geoJson || !projection) return null;
+  const provinceSummary = useMemo(() => {
+    if (!electoralGeoJson) return new Map<string, ProvinceElectoralSummary>();
 
-    const result: JSX.Element[] = [];
-    const { center, scale } = projection;
+    const buckets = new Map<
+      string,
+      {
+        totalWeight: number;
+        weightedTurnout: number;
+        partySupport: Record<string, number>;
+      }
+    >();
 
-    geoJson.features.forEach((feature, index) => {
-      const [lon, lat] = feature.geometry.coordinates;
-      if (lon === undefined || lat === undefined) return;
-
-      const x = (lon - center[0]) * scale;
-      const y = (lat - center[1]) * scale;
-
+    electoralGeoJson.features.forEach((feature) => {
       const props = feature.properties;
-      const color = PARTY_COLORS[props.dominant_party] || PARTY_COLORS.Independent;
+      if (!props.province) return;
 
-      // Map turnout to opacity (40-90% turnout → 0.4-1.0 opacity)
-      // Low turnout = more transparent = shows apathy
-      const turnoutOpacity = Math.max(0.3, Math.min(1.0, props.voter_turnout / 100));
+      const weight = props.registered_voters > 0 ? props.registered_voters : 1;
+      const current = buckets.get(props.province) ?? {
+        totalWeight: 0,
+        weightedTurnout: 0,
+        partySupport: {},
+      };
 
-      // Size based on pattern: stronghold larger, swing smaller
-      let size = 0.08;
-      if (props.pattern === 'stronghold') size = 0.10;
-      if (props.pattern === 'leaning') size = 0.08;
-      if (props.pattern === 'swing') size = 0.06;
+      current.totalWeight += weight;
+      current.weightedTurnout += props.voter_turnout * weight;
+      current.partySupport[props.dominant_party] =
+        (current.partySupport[props.dominant_party] ?? 0) + Math.max(props.vote_share, 0) * weight;
 
-      // Ring indicator for swing constituencies
-      const isSwing = props.pattern === 'swing';
-
-      result.push(
-        <group key={`electoral-${index}`} position={[x, y, 0.60]}>
-          {/* Main voting marker - circle */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[size, size, 0.03, 32]} />
-            <meshBasicMaterial
-              color={color}
-              transparent
-              opacity={turnoutOpacity}
-            />
-          </mesh>
-
-          {/* Inner core showing vote share strength */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-            <cylinderGeometry args={[size * (props.vote_share / 100), size * (props.vote_share / 100), 0.03, 32]} />
-            <meshBasicMaterial
-              color={color}
-              transparent
-              opacity={Math.min(1.0, turnoutOpacity + 0.2)}
-            />
-          </mesh>
-
-          {/* Swing indicator ring */}
-          {isSwing && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
-              <ringGeometry args={[size * 1.1, size * 1.3, 32]} />
-              <meshBasicMaterial
-                color="#fbbf24"
-                transparent
-                opacity={0.7}
-              />
-            </mesh>
-          )}
-
-          {/* Apathy indicator - shadow for low turnout */}
-          {props.apathy_level === 'high' && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-              <ringGeometry args={[size, size * 1.5, 32]} />
-              <meshBasicMaterial
-                color="#dc2626"
-                transparent
-                opacity={0.3}
-              />
-            </mesh>
-          )}
-
-          {/* Label */}
-          <Html
-            position={[0, size + 0.08, 0]}
-            center
-            distanceFactor={5}
-            style={{ pointerEvents: 'none', userSelect: 'none' }}
-          >
-            <div
-              style={{
-                background: 'rgba(255, 255, 255, 0.98)',
-                border: `2px solid ${color}`,
-                borderRadius: '6px',
-                padding: '5px 10px',
-                color: '#2c3e50',
-                fontSize: '9px',
-                fontWeight: '600',
-                whiteSpace: 'nowrap',
-                textAlign: 'center',
-                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.15)',
-                fontFamily: 'Inter, sans-serif',
-              }}
-            >
-              <div style={{
-                fontSize: '10px',
-                fontWeight: '700',
-                marginBottom: '3px',
-                color: color
-              }}>
-                {props.name}
-              </div>
-              <div style={{
-                fontSize: '8px',
-                opacity: 0.8,
-                marginBottom: '2px'
-              }}>
-                {props.dominant_party} {props.vote_share.toFixed(1)}%
-              </div>
-              <div style={{
-                fontSize: '7px',
-                opacity: 0.7,
-                display: 'flex',
-                gap: '8px',
-                justifyContent: 'center'
-              }}>
-                <span style={{
-                  color: turnoutOpacity > 0.7 ? '#16a34a' : '#dc2626',
-                  fontWeight: '700'
-                }}>
-                  ↗ {props.voter_turnout.toFixed(1)}%
-                </span>
-                <span style={{
-                  background: isSwing ? '#fef3c7' : 'transparent',
-                  padding: '0 4px',
-                  borderRadius: '3px',
-                  textTransform: 'uppercase',
-                  fontWeight: '700',
-                  fontSize: '6px'
-                }}>
-                  {props.pattern}
-                </span>
-              </div>
-            </div>
-          </Html>
-        </group>
-      );
+      buckets.set(props.province, current);
     });
 
-    console.log(`🗳️  Rendered ${result.length} electoral markers`);
-    return result;
-  }, [geoJson, projection]);
+    const summary = new Map<string, ProvinceElectoralSummary>();
 
-  if (!visible) return null;
+    buckets.forEach((bucket, provinceName) => {
+      const turnout = bucket.totalWeight > 0 ? bucket.weightedTurnout / bucket.totalWeight : 0;
+
+      let dominantParty = 'Independent';
+      let maxSupport = -Infinity;
+      Object.entries(bucket.partySupport).forEach(([party, support]) => {
+        if (support > maxSupport) {
+          maxSupport = support;
+          dominantParty = party;
+        }
+      });
+
+      summary.set(provinceName, {
+        dominantParty,
+        turnout,
+      });
+    });
+
+    return summary;
+  }, [electoralGeoJson]);
+
+  const regionMeshes = useMemo(() => {
+    if (!provinceGeoJson || !projection) return null;
+
+    const { center, scale } = projection;
+    const fills: JSX.Element[] = [];
+    const borders: JSX.Element[] = [];
+
+    const pushPolygon = (ring: number[][], key: string, fillColor: string, fillOpacity: number, borderColor: string) => {
+      if (!ring || ring.length < 3) return;
+
+      const shape = new THREE.Shape();
+      const borderPoints: THREE.Vector3[] = [];
+
+      ring.forEach(([lon, lat], index) => {
+        const x = (lon - center[0]) * scale;
+        const y = (lat - center[1]) * scale;
+
+        if (index === 0) {
+          shape.moveTo(x, y);
+        } else {
+          shape.lineTo(x, y);
+        }
+
+        borderPoints.push(new THREE.Vector3(x, y, 0));
+      });
+
+      const shapeGeometry = new THREE.ShapeGeometry(shape);
+      fills.push(
+        <mesh key={`${key}-fill`} geometry={shapeGeometry}>
+          <meshStandardMaterial
+            color={fillColor}
+            transparent
+            opacity={fillOpacity}
+            roughness={0.9}
+            metalness={0.0}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      );
+
+      if (borderPoints.length > 2) {
+        const borderGeometry = new THREE.BufferGeometry().setFromPoints(borderPoints);
+        borders.push(
+          <line key={`${key}-border`} geometry={borderGeometry}>
+            <lineBasicMaterial color={borderColor} transparent opacity={0.9} />
+          </line>
+        );
+      }
+    };
+
+    provinceGeoJson.features.forEach((feature, featureIndex) => {
+      const provinceName =
+        feature.properties.NAME_1 ||
+        feature.properties.shapeName ||
+        feature.properties.name ||
+        `Province ${featureIndex}`;
+
+      const electoral = provinceSummary.get(provinceName);
+      const dominantParty = electoral?.dominantParty ?? 'Independent';
+      const turnout = electoral?.turnout ?? 0;
+      const apathyBand = getApathyBand(turnout);
+
+      const fillColor = PARTY_COLORS[dominantParty] || PARTY_COLORS.Independent;
+      const fillOpacity = turnoutToOpacity(turnout);
+      const borderColor = APATHY_BORDER_COLORS[apathyBand];
+
+      if (feature.geometry.type === 'Polygon') {
+        const polygon = feature.geometry.coordinates as number[][][];
+        pushPolygon(polygon[0], `province-${featureIndex}`, fillColor, fillOpacity, borderColor);
+      } else if (feature.geometry.type === 'MultiPolygon') {
+        const polygons = feature.geometry.coordinates as number[][][][];
+        polygons.forEach((polygon, polygonIndex) => {
+          pushPolygon(
+            polygon[0],
+            `province-${featureIndex}-${polygonIndex}`,
+            fillColor,
+            fillOpacity,
+            borderColor
+          );
+        });
+      }
+    });
+
+    console.log(`🗳️ Rendered ${fills.length} electoral regions`);
+    return { fills, borders };
+  }, [projection, provinceGeoJson, provinceSummary]);
+
+  if (!visible || !regionMeshes) return null;
 
   return (
-    <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-      {markers}
-    </group>
+    <>
+      <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.395, 0]}>
+        {regionMeshes.borders}
+      </group>
+    </>
   );
 }
 

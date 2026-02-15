@@ -2,6 +2,13 @@
  * Aggregate national statistics for Zambia
  */
 
+export interface ElectoralStats {
+  dominantParty: string;
+  voteShare: number;
+  voterTurnout: number;
+  apathy: 'Low' | 'Moderate' | 'High';
+}
+
 export interface NationalStats {
   totalPopulation: number;
   totalArea: number;
@@ -251,5 +258,69 @@ export const provinceStatsMap: Record<string, ProvinceStats> = {
       { label: 'Wildlife tourism', value: '$24M', trend: 14.2 },
       { label: 'Forest coverage', value: '62%', trend: -1.4 },
     ],
+  },
+};
+
+// Electoral statistics by province
+export const electoralStatsMap: Record<string, ElectoralStats> = {
+  Lusaka: {
+    dominantParty: 'UPND',
+    voteShare: 52.3,
+    voterTurnout: 74.2,
+    apathy: 'Low',
+  },
+  Copperbelt: {
+    dominantParty: 'UPND',
+    voteShare: 48.7,
+    voterTurnout: 68.5,
+    apathy: 'Moderate',
+  },
+  Southern: {
+    dominantParty: 'PF',
+    voteShare: 51.2,
+    voterTurnout: 65.3,
+    apathy: 'Moderate',
+  },
+  Eastern: {
+    dominantParty: 'PF',
+    voteShare: 53.1,
+    voterTurnout: 62.8,
+    apathy: 'Moderate',
+  },
+  Central: {
+    dominantParty: 'PF',
+    voteShare: 54.6,
+    voterTurnout: 59.4,
+    apathy: 'High',
+  },
+  Northern: {
+    dominantParty: 'UPND',
+    voteShare: 49.8,
+    voterTurnout: 61.2,
+    apathy: 'Moderate',
+  },
+  Luapula: {
+    dominantParty: 'UPND',
+    voteShare: 51.5,
+    voterTurnout: 58.6,
+    apathy: 'High',
+  },
+  'North-Western': {
+    dominantParty: 'UPND',
+    voteShare: 55.2,
+    voterTurnout: 71.3,
+    apathy: 'Low',
+  },
+  Western: {
+    dominantParty: 'PF',
+    voteShare: 50.4,
+    voterTurnout: 56.7,
+    apathy: 'High',
+  },
+  Muchinga: {
+    dominantParty: 'PF',
+    voteShare: 52.9,
+    voterTurnout: 60.1,
+    apathy: 'Moderate',
   },
 };

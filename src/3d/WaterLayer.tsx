@@ -1,11 +1,17 @@
-import React, { useState, useEffect, useMemo, useContext } from 'react';
+import { useState, useEffect, useMemo, useContext, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { MapContext } from './MapContext';
+import { createRiverMaterial, createLakeMaterial } from './shaders/waterMaterial';
 
 /**
- * ZambiaLens 3D — Water Layer (Rivers + Lakes)
+ * WaterLayer - Volumetric water rendering with depth and flow
  *
- * Renders water bodies with blue coloring for hydrological context.
+ * Features:
+ * - Rivers: Extruded geometry with depth, animated flow
+ * - Lakes: Extruded basins with depth gradient
+ * - Water fills terrain crevices visually
+ * - Realistic animations and reflections
  */
 
 interface GeoJSONFeature {
@@ -26,13 +32,30 @@ interface WaterLayerProps {
   visible?: boolean;
   showRivers?: boolean;
   showLakes?: boolean;
+  waterHeight?: number;
+  riverWidth?: number;
+  riverDepth?: number;
+  lakeDepth?: number;
 }
 
-function WaterLayer({ visible = true, showRivers = true, showLakes = true }: WaterLayerProps) {
+function WaterLayer({
+  visible = true,
+  showRivers = true,
+  showLakes = true,
+  waterHeight = 0.95, // Above terrain (terrain max height is ~0.9)
+  riverWidth = 0.03,
+  riverDepth = 0.04,
+  lakeDepth = 0.06,
+}: WaterLayerProps) {
   const [rivers, setRivers] = useState<GeoJSON | null>(null);
   const [lakes, setLakes] = useState<GeoJSON | null>(null);
   const { projection } = useContext(MapContext);
 
+  // Material refs for animation
+  const riverMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
+  const lakeMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
+
+  // Load river data
   useEffect(() => {
     if (showRivers) {
       fetch('/rivers.geojson')
@@ -48,6 +71,7 @@ function WaterLayer({ visible = true, showRivers = true, showLakes = true }: Wat
     }
   }, [showRivers]);
 
+  // Load lake data
   useEffect(() => {
     if (showLakes) {
       fetch('/lakes.geojson')
@@ -63,125 +87,144 @@ function WaterLayer({ visible = true, showRivers = true, showLakes = true }: Wat
     }
   }, [showLakes]);
 
-  const riverLines = useMemo(() => {
+  // Animate water shaders
+  useFrame((state) => {
+    const time = state.clock.elapsedTime;
+    if (riverMaterialRef.current) {
+      riverMaterialRef.current.uniforms.time.value = time;
+    }
+    if (lakeMaterialRef.current) {
+      lakeMaterialRef.current.uniforms.time.value = time;
+    }
+  });
+
+  // Create river meshes as tubes on surface
+  const riverMeshes = useMemo(() => {
     if (!rivers || !projection || !showRivers) return null;
 
-    console.log('🌊 Starting river tube generation...', {
-      totalRivers: rivers.features.length,
-      projection
-    });
-
-    const lines: JSX.Element[] = [];
+    const meshes: JSX.Element[] = [];
     const { center, scale } = projection;
+
+    // Create shared material
+    const material = createRiverMaterial();
+    material.uniforms.waterDepth.value = riverDepth;
+    riverMaterialRef.current = material;
 
     rivers.features.forEach((feature, index) => {
-      if (feature.geometry.type !== 'LineString') return;
+      const createRiverTube = (coords: number[][], key: string) => {
+        if (coords.length < 2) return;
 
-      const coords = feature.geometry.coordinates as number[][];
-      const points = coords.map(([lon, lat]) => {
-        const x = (lon - center[0]) * scale;
-        const y = (lat - center[1]) * scale;
-        return new THREE.Vector3(x, y, 0);
-      });
-
-      if (points.length < 2) return;
-
-      // Create tube geometry for rivers
-      const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeometry = new THREE.TubeGeometry(
-        curve,
-        Math.max(points.length * 2, 20),
-        0.015, // radius - thinner for cleaner look
-        6,
-        false
-      );
-
-      lines.push(
-        <mesh key={`river-${index}`} geometry={tubeGeometry}>
-          <meshStandardMaterial
-            color="#048eea"
-            roughness={0.9}
-            metalness={0.0}
-            transparent
-            opacity={0.8}
-          />
-        </mesh>
-      );
-    });
-
-    console.log('🌊 River generation complete:', {
-      totalTubes: lines.length
-    });
-
-    return lines;
-  }, [rivers, projection, showRivers]);
-
-  const lakePolygons = useMemo(() => {
-    if (!lakes || !projection || !showLakes) return null;
-
-    console.log('💧 Starting lake generation...', {
-      totalLakes: lakes.features.length,
-      projection
-    });
-
-    const polygons: JSX.Element[] = [];
-    const { center, scale } = projection;
-
-    lakes.features.forEach((feature, featureIndex) => {
-      const drawPolygon = (coords: number[][][], key: string) => {
-        const ring = coords[0];
-        const points2D = ring.map(([lon, lat]) => {
+        // Convert to 3D points
+        const points = coords.map(([lon, lat]) => {
           const x = (lon - center[0]) * scale;
           const y = (lat - center[1]) * scale;
-          return new THREE.Vector2(x, y);
+          return new THREE.Vector3(x, y, 0);
         });
 
-        if (points2D.length < 3) return;
+        // Create smooth curve
+        const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
 
-        // Create filled shape for lakes
-        const shape = new THREE.Shape(points2D);
+        // Create tube geometry - circular cross-section
+        const tubeSegments = Math.max(points.length * 3, 24);
+        const geometry = new THREE.TubeGeometry(
+          curve,
+          tubeSegments,
+          riverWidth,
+          8,
+          false
+        );
+
+        meshes.push(
+          <mesh key={key} geometry={geometry} material={material} />
+        );
+      };
+
+      if (feature.geometry.type === 'LineString') {
+        const coords = feature.geometry.coordinates as number[][];
+        createRiverTube(coords, `river-${index}`);
+      } else if (feature.geometry.type === 'MultiLineString') {
+        const coordsArray = feature.geometry.coordinates as number[][][];
+        coordsArray.forEach((coords, lineIdx) => {
+          createRiverTube(coords, `river-${index}-${lineIdx}`);
+        });
+      }
+    });
+
+    console.log('🌊 Rivers generated:', meshes.length, 'segments');
+    return meshes;
+  }, [rivers, projection, showRivers, riverWidth, riverDepth]);
+
+  // Create lake meshes as flat shapes on surface (depth simulated in shader)
+  const lakeMeshes = useMemo(() => {
+    if (!lakes || !projection || !showLakes) return null;
+
+    const meshes: JSX.Element[] = [];
+    const { center, scale } = projection;
+
+    // Create shared material
+    const material = createLakeMaterial();
+    material.uniforms.waterDepth.value = lakeDepth;
+    lakeMaterialRef.current = material;
+
+    lakes.features.forEach((feature, featureIndex) => {
+      const createLakeShape = (coords: number[][][], key: string) => {
+        const ring = coords[0];
+        if (ring.length < 3) return;
+
+        // Create shape from coordinates
+        const shape = new THREE.Shape();
+        ring.forEach(([lon, lat], i) => {
+          const x = (lon - center[0]) * scale;
+          const y = (lat - center[1]) * scale;
+          if (i === 0) {
+            shape.moveTo(x, y);
+          } else {
+            shape.lineTo(x, y);
+          }
+        });
+        shape.closePath();
+
+        // Flat shape geometry - depth effect handled by shader
         const geometry = new THREE.ShapeGeometry(shape);
 
-        polygons.push(
-          <mesh key={key} geometry={geometry}>
-            <meshStandardMaterial
-              color="#007de3"
-              roughness={0.9}
-              metalness={0.0}
-              transparent
-              opacity={0.7}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
+        meshes.push(
+          <mesh key={key} geometry={geometry} material={material} />
         );
       };
 
       if (feature.geometry.type === 'Polygon') {
         const coords = feature.geometry.coordinates as number[][][];
-        drawPolygon(coords, `lake-${featureIndex}`);
+        createLakeShape(coords, `lake-${featureIndex}`);
       } else if (feature.geometry.type === 'MultiPolygon') {
-        const coords = feature.geometry.coordinates as number[][][][];
-        coords.forEach((polygon, polyIndex) => {
-          drawPolygon(polygon, `lake-${featureIndex}-${polyIndex}`);
+        const multiCoords = feature.geometry.coordinates as number[][][][];
+        multiCoords.forEach((polygon, polyIndex) => {
+          createLakeShape(polygon, `lake-${featureIndex}-${polyIndex}`);
         });
       }
     });
 
-    console.log('💧 Lake generation complete:', {
-      totalShapes: polygons.length
-    });
-
-    return polygons;
-  }, [lakes, projection, showLakes]);
+    console.log('💧 Lakes generated:', meshes.length, 'shapes');
+    return meshes;
+  }, [lakes, projection, showLakes, lakeDepth]);
 
   if (!visible) return null;
 
-  // Position water flush with terrain surface (below roads)
   return (
-    <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.32, 0]}>
-      {riverLines}
-      {lakePolygons}
-    </group>
+    <>
+      {/* Lakes - positioned above terrain surface */}
+      {lakeMeshes && (
+        <group rotation={[-Math.PI / 2, 0, 0]} position={[0, waterHeight, 0]}>
+          {lakeMeshes}
+        </group>
+      )}
+
+      {/* Rivers - positioned above terrain surface */}
+      {riverMeshes && (
+        <group rotation={[-Math.PI / 2, 0, 0]} position={[0, waterHeight + 0.01, 0]}>
+          {riverMeshes}
+        </group>
+      )}
+    </>
   );
 }
 

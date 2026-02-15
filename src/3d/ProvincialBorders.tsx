@@ -104,11 +104,12 @@ function ProvincialBorders({ onProvinceSelect }: ProvincialBordersProps) {
           borderLines.push(
             <mesh key={`${key}-border`} geometry={tubeGeometry}>
               <meshStandardMaterial
-                color="#5a6c7d"
-                roughness={0.9}
+                color="#6b7f8f"
+                roughness={1.0}
                 metalness={0.0}
                 transparent
-                opacity={0.6}
+                opacity={0.3}
+                emissive={0x000000}
               />
             </mesh>
           );
@@ -192,8 +193,8 @@ function AnimatedProvinceMesh({
     const targetZ = isSelected ? 0.3 : isHovered ? 0.15 : 0;
     meshRef.current.position.z += (targetZ - meshRef.current.position.z) * 0.15;
 
-    // Target opacity
-    const targetOpacity = isSelected ? 0.7 : isHovered ? 0.5 : 0.2;
+    // Target opacity - invisible by default, shows only on hover/select
+    const targetOpacity = isSelected ? 0.3 : isHovered ? 0.2 : 0;
     const currentOpacity = materialRef.current.opacity;
     materialRef.current.opacity += (targetOpacity - currentOpacity) * 0.1;
   });
@@ -216,8 +217,8 @@ function AnimatedProvinceMesh({
 
   const geometry = useMemo(() => new THREE.ShapeGeometry(shape), [shape]);
 
-  // Use province-specific color if available, otherwise use default
-  const baseColor = provinceData?.color || '#7f8c8d';
+  // Use province-specific color if available, otherwise use default muted gray
+  const baseColor = provinceData?.color || '#b0b0b0';
 
   return (
     <mesh
@@ -231,9 +232,10 @@ function AnimatedProvinceMesh({
         ref={materialRef}
         color={baseColor}
         transparent
-        opacity={0.2}
-        roughness={0.8}
-        metalness={0.1}
+        opacity={0.08}
+        roughness={1.0}
+        metalness={0.0}
+        emissive={0x000000}
         side={THREE.DoubleSide}
       />
     </mesh>

@@ -84,3 +84,6 @@ data/raw/ne-rivers/
 public/*.png
 public/*.tif
 public/**/*.geojson
+
+# Build output
+dist/

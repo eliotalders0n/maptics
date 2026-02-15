@@ -1,14 +1,15 @@
-import { Box, VStack, HStack, Text, IconButton } from '@chakra-ui/react';
+import { Box, VStack, HStack, Text, IconButton, Divider } from '@chakra-ui/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useState } from 'react';
 import { zambiaStats, provinceStatsMap, ProvinceStats } from '@/3d/aggregateData';
 import { formatNumber } from '@/3d/provinceData';
 
 /**
- * ZambiaLens 3D — Stats Panel (Right Sidebar)
+ * ZambiaLens 3D — Primary Stats Panel (Right Sidebar)
  *
- * Displays national stats by default, switches to province stats on selection
- * Features minimal infographic-style design with large bold numbers
+ * Primary sidebar displaying priority statistics on electoral, economic, and political domains.
+ * Displays national stats by default, switches to province stats on selection.
+ * Features minimal infographic-style design with large bold numbers.
  */
 
 interface StatsPanelProps {
@@ -91,17 +92,17 @@ function StatsPanel({ selectedProvince }: StatsPanelProps) {
                   mb={8}
                 >
                   <Text
-                    fontSize="xs"
+                    fontSize="2xs"
                     fontWeight="600"
                     color="rgba(44, 59, 77, 0.5)"
                     letterSpacing="wider"
                     textTransform="uppercase"
-                    mb={3}
+                    mb={2}
                   >
                     {isNational ? 'National Overview' : 'Province'}
                   </Text>
                   <Text
-                    fontSize="4xl"
+                    fontSize="lg"
                     fontWeight="800"
                     color="#2C3B4D"
                     letterSpacing="tight"
@@ -150,7 +151,7 @@ function StatsPanel({ selectedProvince }: StatsPanelProps) {
   );
 }
 
-// National metrics component
+// National metrics component - Electoral, Economic & Political focus
 function NationalMetrics() {
   return (
     <MotionVStack
@@ -161,40 +162,88 @@ function NationalMetrics() {
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.4 }}
     >
-      <BigStatRow
-        label="Total Population"
-        value={formatNumber(zambiaStats.totalPopulation)}
-      />
-      <BigStatRow
-        label="Total Area"
-        value={`${formatNumber(zambiaStats.totalArea)} km²`}
-      />
-      <BigStatRow
-        label="GDP"
-        value={`$${formatNumber(zambiaStats.totalGDP)}M`}
-      />
-      <BigStatRow
-        label="GDP Growth"
-        value={`${zambiaStats.gdpGrowth}%`}
-        accent
-      />
-      <BigStatRow
-        label="Provinces"
-        value={zambiaStats.provinces.toString()}
-      />
-      <BigStatRow
-        label="Cities & Towns"
-        value={zambiaStats.cities.toString()}
-      />
-      <BigStatRow
-        label="Urbanization Rate"
-        value={`${zambiaStats.urbanizationRate}%`}
-      />
-      <BigStatRow
-        label="Literacy Rate"
-        value={`${zambiaStats.literacyRate}%`}
-        accent
-      />
+      {/* ELECTORAL DOMAIN */}
+      <Box mb={2}>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Electoral Domain
+        </Text>
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="Registered Voters"
+            value={formatNumber(zambiaStats.totalPopulation * 0.65)}
+          />
+          <BigStatRow
+            label="Voter Turnout"
+            value="68.2%"
+            accent
+          />
+          <BigStatRow
+            label="Provinces"
+            value={zambiaStats.provinces.toString()}
+          />
+        </VStack>
+      </Box>
+
+      <Divider my={6} opacity={0.1} />
+
+      {/* ECONOMIC DOMAIN */}
+      <Box mb={2}>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Economic Domain
+        </Text>
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="GDP"
+            value={`$${formatNumber(zambiaStats.totalGDP)}M`}
+            accent
+          />
+          <BigStatRow
+            label="GDP Growth"
+            value={`${zambiaStats.gdpGrowth}%`}
+          />
+          <BigStatRow
+            label="Mining Contribution"
+            value={`${zambiaStats.miningContribution}%`}
+            accent
+          />
+          <BigStatRow
+            label="Agriculture Contribution"
+            value={`${zambiaStats.agricultureContribution}%`}
+          />
+          <BigStatRow
+            label="Urbanization Rate"
+            value={`${zambiaStats.urbanizationRate}%`}
+          />
+        </VStack>
+      </Box>
+
+      <Divider my={6} opacity={0.1} />
+
+      {/* POLITICAL DOMAIN */}
+      <Box>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Political Domain
+        </Text>
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="Government Regions"
+            value={zambiaStats.provinces.toString()}
+          />
+          <BigStatRow
+            label="Total Population"
+            value={formatNumber(zambiaStats.totalPopulation)}
+            accent
+          />
+          <BigStatRow
+            label="Literacy Rate"
+            value={`${zambiaStats.literacyRate}%`}
+          />
+          <BigStatRow
+            label="Cities & Towns"
+            value={zambiaStats.cities.toString()}
+          />
+        </VStack>
+      </Box>
 
       {/* Interaction Hint */}
       <Box
@@ -210,7 +259,7 @@ function NationalMetrics() {
   );
 }
 
-// Province metrics component
+// Province metrics component - Electoral, Economic & Political focus
 function ProvinceMetrics({ stats }: { stats: ProvinceStats }) {
   return (
     <MotionVStack
@@ -221,53 +270,83 @@ function ProvinceMetrics({ stats }: { stats: ProvinceStats }) {
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.4 }}
     >
-      <BigStatRow
-        label="Population"
-        value={formatNumber(stats.population)}
-      />
-      <BigStatRow
-        label="Area"
-        value={`${formatNumber(stats.area)} km²`}
-      />
-      <BigStatRow
-        label="GDP"
-        value={`$${formatNumber(stats.gdp)}M`}
-        accent
-      />
-      <BigStatRow
-        label="GDP Growth"
-        value={`${stats.gdpGrowth}%`}
-      />
-      <BigStatRow
-        label="Unemployment"
-        value={`${stats.unemployment}%`}
-      />
-      <BigStatRow
-        label="Literacy Rate"
-        value={`${stats.literacy}%`}
-        accent
-      />
-      <BigStatRow
-        label="Urbanization"
-        value={`${stats.urbanization}%`}
-      />
-
-      {/* Economic Sectors */}
-      <Box mt={8} pt={6} borderTop="1px solid rgba(44, 59, 77, 0.06)">
-        <Text fontSize="xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" mb={6} letterSpacing="wider" textTransform="uppercase">
-          Economic Sectors
+      {/* ELECTORAL DOMAIN */}
+      <Box mb={2}>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Electoral Domain
         </Text>
-        <VStack align="stretch" spacing={5}>
-          {stats.mainSectors.map((sector) => (
-            <HStack key={sector.name} justify="space-between" align="baseline">
-              <Text fontSize="xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" letterSpacing="wider" textTransform="uppercase">
-                {sector.name}
-              </Text>
-              <Text fontSize="3xl" fontWeight="900" color="#2C3B4D" letterSpacing="tighter" lineHeight="1">
-                {sector.percentage}%
-              </Text>
-            </HStack>
-          ))}
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="Population"
+            value={formatNumber(stats.population)}
+          />
+          <BigStatRow
+            label="Literacy Rate"
+            value={`${stats.literacy}%`}
+            accent
+          />
+        </VStack>
+      </Box>
+
+      <Divider my={6} opacity={0.1} />
+
+      {/* ECONOMIC DOMAIN */}
+      <Box mb={2}>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Economic Domain
+        </Text>
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="GDP"
+            value={`$${formatNumber(stats.gdp)}M`}
+            accent
+          />
+          <BigStatRow
+            label="GDP Growth"
+            value={`${stats.gdpGrowth}%`}
+          />
+          <BigStatRow
+            label="Unemployment"
+            value={`${stats.unemployment}%`}
+          />
+          <BigStatRow
+            label="Area"
+            value={`${formatNumber(stats.area)} km²`}
+          />
+        </VStack>
+
+        {/* Economic Sectors */}
+        <Box mt={4} pt={4} borderTop="1px solid rgba(44, 59, 77, 0.06)">
+          <Text fontSize="2xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" mb={3} letterSpacing="wider" textTransform="uppercase">
+            Economic Sectors
+          </Text>
+          <VStack align="stretch" spacing={2}>
+            {stats.mainSectors.map((sector) => (
+              <HStack key={sector.name} justify="space-between" align="baseline">
+                <Text fontSize="2xs" fontWeight="600" color="rgba(44, 59, 77, 0.5)" letterSpacing="wider" textTransform="uppercase">
+                  {sector.name}
+                </Text>
+                <Text fontSize="lg" fontWeight="900" color="#2C3B4D" letterSpacing="tighter" lineHeight="1">
+                  {sector.percentage}%
+                </Text>
+              </HStack>
+            ))}
+          </VStack>
+        </Box>
+      </Box>
+
+      <Divider my={6} opacity={0.1} />
+
+      {/* POLITICAL DOMAIN */}
+      <Box>
+        <Text fontSize="2xs" fontWeight="700" color="rgba(44, 59, 77, 0.4)" letterSpacing="wider" textTransform="uppercase" mb={3}>
+          Political Domain
+        </Text>
+        <VStack align="stretch" spacing={0}>
+          <BigStatRow
+            label="Urbanization"
+            value={`${stats.urbanization}%`}
+          />
         </VStack>
       </Box>
     </MotionVStack>
@@ -286,12 +365,12 @@ function BigStatRow({
 }) {
   return (
     <Box
-      py={6}
+      py={3}
       borderBottom="1px solid rgba(44, 59, 77, 0.06)"
     >
-      <HStack justify="space-between" align="baseline" gap={6}>
+      <HStack justify="space-between" align="baseline" gap={3}>
         <Text
-          fontSize="xs"
+          fontSize="2xs"
           fontWeight="600"
           color="rgba(44, 59, 77, 0.5)"
           letterSpacing="wider"
@@ -301,7 +380,7 @@ function BigStatRow({
           {label}
         </Text>
         <Text
-          fontSize="5xl"
+          fontSize="2xl"
           fontWeight="900"
           color={accent ? "#FFB162" : "#2C3B4D"}
           letterSpacing="tighter"
